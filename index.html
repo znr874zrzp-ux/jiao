@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小圈子 P2P 语音视频聊天室</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #121212;
+      color: #f0f0f0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    /* 顶部登录栏 */
+    #join-bar {
+      padding: 16px;
+      background: #1e1e1e;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      border-bottom: 1px solid #333;
+    }
+    input {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #fff;
+      outline: none;
+    }
+    button {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.secondary { background: #374151; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* 主体区域 */
+    #main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    /* 左侧视频网格 */
+    #video-grid {
+      flex: 2;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+      align-content: start;
+    }
+    .video-card {
+      position: relative;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #333;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .name-tag {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    /* 右侧文字聊天区 */
+    #chat-panel {
+      flex: 1;
+      min-width: 280px;
+      max-width: 380px;
+      background: #1a1a1a;
+      border-left: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+    }
+    #messages {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .msg {
+      background: #262626;
+      padding: 8px 10px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+    .msg .sender { font-size: 12px; color: #60a5fa; margin-bottom: 2px; }
+    .msg.sys { background: transparent; color: #888; font-size: 12px; text-align: center; }
+    #chat-input-box {
+      padding: 10px;
+      border-top: 1px solid #333;
+      display: flex;
+      gap: 8px;
+    }
+    #chat-input-box input { flex: 1; }
+
+    /* 底部媒体控制栏 */
+    #controls {
+      padding: 12px;
+      background: #1e1e1e;
+      border-top: 1px solid #333;
+      display: none;
+      justify-content: center;
+      gap: 12px;
+    }
+    @media (max-width: 768px) {
+      #main { flex-direction: column; }
+      #chat-panel { max-width: 100%; height: 45%; border-left: none; border-top: 1px solid #333; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 加入房间栏 -->
+  <div id="join-bar">
+    <input type="text" id="nickname" placeholder="你的昵称" value="小伙伴" />
+    <input type="text" id="room-id" placeholder="输入房间暗号 (越复杂越私密)" />
+    <button id="join-btn">进入房间</button>
+    <span id="status-text" style="font-size: 13px; color: #9ca3af;">未连接</span>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="main">
+    <div id="video-grid"></div>
+    <div id="chat-panel">
+      <div id="messages">
+        <div class="msg sys">输入相同的“房间暗号”即可自动连线</div>
+      </div>
+      <div id="chat-input-box">
+        <input type="text" id="msg-input" placeholder="发送文字消息..." disabled />
+        <button id="send-btn" disabled>发送</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 音视频控制按钮 -->
+  <div id="controls">
+    <button id="toggle-mic" class="secondary">开启麦克风</button>
+    <button id="toggle-cam" class="secondary">开启摄像头</button>
+    <button id="leave-btn" class="danger">退出房间</button>
+  </div>
+
+  <script type="module">
+    // 从 CDN 引入无服务器 P2P 库 Trystero (使用公共 Torrent 节点握手)
+    import { joinRoom } from 'https://esm.run';
+
+    const joinBtn = document.getElementById('join-btn');
+    const leaveBtn = document.getElementById('leave-btn');
+    const roomInput = document.getElementById('room-id');
+    const nickInput = document.getElementById('nickname');
+    const statusText = document.getElementById('status-text');
+    const videoGrid = document.getElementById('video-grid');
+    const messagesDiv = document.getElementById('messages');
+    const msgInput = document.getElementById('msg-input');
+    const sendBtn = document.getElementById('send-btn');
+    const controlsBar = document.getElementById('controls');
+    const toggleMicBtn = document.getElementById('toggle-mic');
+    const toggleCamBtn = document.getElementById('toggle-cam');
+
+    let room = null;
+    let localStream = null;
+    let micEnabled = false;
+    let camEnabled = false;
+    const peerNames = {};
+
+    // 自动读取网址参数 ?room=xxx 方便分享链接
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('room')) {
+      roomInput.value = urlParams.get('room');
+    }
+
+    function appendMsg(sender, text, isSys = false) {
+      const div = document.createElement('div');
+      div.className = isSys ? 'msg sys' : 'msg';
+      if (isSys) {
+        div.textContent = text;
+      } else {
+        div.innerHTML = `<div class="sender">${sender}</div><div></div>`;
+        div.querySelector('div:last-child').textContent = text;
+      }
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function addVideoBox(id, label, stream, isLocal = false) {
+      let card = document.getElementById(`card-${id}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'video-card';
+        card.id = `card-${id}`;
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.playsInline = true;
+        if (isLocal) video.muted = true; // 本地画面静音防回音
+        const tag = document.createElement('div');
+        tag.className = 'name-tag';
+        tag.textContent = label;
+        card.appendChild(video);
+        card.appendChild(tag);
+        videoGrid.appendChild(card);
+      }
+      card.querySelector('video').srcObject = stream;
+    }
+
+    function removeVideoBox(id) {
+      const card = document.getElementById(`card-${id}`);
+      if (card) card.remove();
+    }
+
+    joinBtn.onclick = () => {
+      const roomId = roomInput.value.trim();
+      const myName = nickInput.value.trim() || '匿名伙伴';
+      if (!roomId) return alert('请先输入一个房间暗号！');
+
+      // 更新 URL 方便复制分享
+      const newUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
+      window.history.replaceState({}, '', newUrl);
+
+      // 加入 P2P 房间
+      room = joinRoom({ appId: 'my-private-circle-chat-v1' }, roomId);
+      const [sendChat, getChat] = room.makeAction('chat');
+      const [sendName, getName] = room.makeAction('name');
+
+      statusText.textContent = `已进入房间：${roomId}`;
+      joinBtn.disabled = true;
+      roomInput.disabled = true;
+      msgInput.disabled = false;
+      sendBtn.disabled = false;
+      controlsBar.style.display = 'flex';
+      appendMsg('', `已创建/加入房间，可直接复制当前网址发给朋友`, true);
+
+      // 新成员加入
+      room.onPeerJoin(peerId => {
+        sendName(myName, peerId);
+        if (localStream) room.addStream(localStream, peerId);
+        appendMsg('', `有新伙伴加入了房间`, true);
+      });
+
+      // 成员离开
+      room.onPeerLeave(peerId => {
+        const name = peerNames[peerId] || '伙伴';
+        appendMsg('', `${name} 离开了房间`, true);
+        removeVideoBox(peerId);
+        delete peerNames[peerId];
+      });
+
+      // 接收对方昵称
+      getName((name, peerId) => {
+        peerNames[peerId] = name;
+        const tag = document.querySelector(`#card-${peerId} .name-tag`);
+        if (tag) tag.textContent = name;
+      });
+
+      // 接收文字消息
+      getChat((text, peerId) => {
+        appendMsg(peerNames[peerId] || '伙伴', text);
+      });
+
+      // 接收对方音视频流
+      room.onPeerStream((stream, peerId) => {
+        addVideoBox(peerId, peerNames[peerId] || '伙伴', stream, false);
+      });
+
+      // 发送文字
+      const doSend = () => {
+        const text = msgInput.value.trim();
+        if (!text) return;
+        sendChat(text);
+        appendMsg(`${myName} (我)`, text);
+        msgInput.value = '';
+      };
+      sendBtn.onclick = doSend;
+      msgInput.onkeydown = e => { if (e.key === 'Enter') doSend(); };
+    };
+
+    // 初始化/更新本地音视频流
+    async function updateMedia(needAudio, needVideo) {
+      try {
+        if (localStream) {
+          localStream.getTracks().forEach(t => t.stop());
+          if (room) room.removeStream(localStream);
+        }
+        if (!needAudio && !needVideo) {
+          localStream = null;
+          removeVideoBox('local');
+          return;
+        }
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: needAudio,
+          video: needVideo
+        });
+        addVideoBox('local', `${nickInput.value || '我'} (本地)`, localStream, true);
+        if (room) room.addStream(localStream);
+      } catch (err) {
+        alert('无法获取麦克风或摄像头权限，请检查浏览器设置（必须使用 HTTPS 网址）。');
+        micEnabled = false;
+        camEnabled = false;
+      }
+      toggleMicBtn.textContent = micEnabled ? '关闭麦克风' : '开启麦克风';
+      toggleMicBtn.style.background = micEnabled ? '#16a34a' : '#374151';
+      toggleCamBtn.textContent = camEnabled ? '关闭摄像头' : '开启摄像头';
+      toggleCamBtn.style.background = camEnabled ? '#16a34a' : '#374151';
+    }
+
+    toggleMicBtn.onclick = () => {
+      micEnabled = !micEnabled;
+      updateMedia(micEnabled, camEnabled);
+    };
+
+    toggleCamBtn.onclick = () => {
+      camEnabled = !camEnabled;
+      updateMedia(micEnabled, camEnabled);
+    };
+
+    leaveBtn.onclick = () => {
+      location.href = window.location.pathname;
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>小圈子 P2P 语音视频聊天室</title>
+  <script src="./peerjs.min.js?v=2"></script>
+  <style>
+    /* 默认主题变量：暖米白 */
+    :root {
+      --bg-main: #f7f5f0;
+      --bg-bar: #ffffff;
+      --bg-input: #faf9f6;
+      --bg-input-disabled: #f0ede6;
+      --bg-msg: #ffffff;
+      --bg-msg-mine: #dcfce7;
+      --bg-sys: #edeae2;
+      --bg-btn-sec: #edeae2;
+      --bg-btn-sec-hover: #e2ded3;
+      --bg-menu: rgba(255, 255, 255, 0.98);
+      --bg-menu-item: #f7f5f0;
+      --border-color: #e5e0d8;
+      --border-input: #d6d0c4;
+      --border-msg-mine: #bbf7d0;
+      --text-main: #2c2a29;
+      --text-muted: #78716c;
+      --text-sender: #2563eb;
+      --text-sender-mine: #15803d;
+    }
+
+    /* 主题 2：极简纯白 */
+    [data-theme="white"] {
+      --bg-main: #f3f4f6;
+      --bg-bar: #ffffff;
+      --bg-input: #f9fafb;
+      --bg-input-disabled: #e5e7eb;
+      --bg-msg: #ffffff;
+      --bg-msg-mine: #dbeafe;
+      --bg-sys: #e5e7eb;
+      --bg-btn-sec: #f3f4f6;
+      --bg-btn-sec-hover: #e5e7eb;
+      --bg-menu: rgba(255, 255, 255, 0.98);
+      --bg-menu-item: #f9fafb;
+      --border-color: #e5e7eb;
+      --border-input: #d1d5db;
+      --border-msg-mine: #bfdbfe;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --text-sender: #2563eb;
+      --text-sender-mine: #1d4ed8;
+    }
+
+    /* 主题 3：护眼豆沙绿 */
+    [data-theme="green"] {
+      --bg-main: #e8f3ea;
+      --bg-bar: #f4faf5;
+      --bg-input: #ffffff;
+      --bg-input-disabled: #dcebe0;
+      --bg-msg: #ffffff;
+      --bg-msg-mine: #bbf7d0;
+      --bg-sys: #d6e8da;
+      --bg-btn-sec: #dcebe0;
+      --bg-btn-sec-hover: #cbe0d0;
+      --bg-menu: rgba(244, 250, 245, 0.98);
+      --bg-menu-item: #e8f3ea;
+      --border-color: #cde0d1;
+      --border-input: #b8d1be;
+      --border-msg-mine: #86efac;
+      --text-main: #1e3324;
+      --text-muted: #526e5a;
+      --text-sender: #0d9488;
+      --text-sender-mine: #15803d;
+    }
+
+    /* 主题 4：静谧浅雾蓝 */
+    [data-theme="blue"] {
+      --bg-main: #edf2f7;
+      --bg-bar: #f8fafc;
+      --bg-input: #ffffff;
+      --bg-input-disabled: #e2e8f0;
+      --bg-msg: #ffffff;
+      --bg-msg-mine: #bae6fd;
+      --bg-sys: #dde6f0;
+      --bg-btn-sec: #e2e8f0;
+      --bg-btn-sec-hover: #cbd5e1;
+      --bg-menu: rgba(248, 250, 252, 0.98);
+      --bg-menu-item: #edf2f7;
+      --border-color: #cbd5e1;
+      --border-input: #cbd5e1;
+      --border-msg-mine: #7dd3fc;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --text-sender: #0284c7;
+      --text-sender-mine: #0369a1;
+    }
+
+    /* 主题 5：深夜暗黑 */
+    [data-theme="dark"] {
+      --bg-main: #121212;
+      --bg-bar: #1e1e1e;
+      --bg-input: #2a2a2a;
+      --bg-input-disabled: #222222;
+      --bg-msg: #262626;
+      --bg-msg-mine: #1e3a8a;
+      --bg-sys: #262626;
+      --bg-btn-sec: #374151;
+      --bg-btn-sec-hover: #4b5563;
+      --bg-menu: rgba(28, 28, 30, 0.97);
+      --bg-menu-item: #27272a;
+      --border-color: #333333;
+      --border-input: #444444;
+      --border-msg-mine: #1d4ed8;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-sender: #60a5fa;
+      --text-sender-mine: #93c5fd;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* 顶部栏 */
+    #top-bar {
+      padding: 10px 14px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      background: var(--bg-bar);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      border-bottom: 1px solid var(--border-color);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+    input[type="text"], select {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: var(--text-main);
+      outline: none;
+      font-size: 16px;
+      transition: border-color 0.15s, background 0.2s;
+    }
+    select {
+      font-size: 13px;
+      padding: 7px 8px;
+      cursor: pointer;
+    }
+    input[type="text"]:focus {
+      border-color: #2563eb;
+    }
+    input[type="text"]:disabled {
+      background: var(--bg-input-disabled);
+      color: var(--text-muted);
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 13px;
+      transition: background 0.15s, transform 0.1s;
+      touch-action: manipulation;
+    }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.secondary {
+      background: var(--bg-btn-sec);
+      color: var(--text-main);
+    }
+    button.secondary:hover { background: var(--bg-btn-sec-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* 主体区域 */
+    #main {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 视频网格 */
+    #video-grid {
+      display: none;
+      flex: 2;
+      padding: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      overflow-y: auto;
+      align-content: start;
+      background: #18181b;
+    }
+    #video-grid.has-videos {
+      display: grid;
+    }
+    .video-card {
+      position: relative;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #333;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .name-tag {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    /* 聊天区 */
+    #chat-panel {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-main);
+      display: flex;
+      flex-direction: column;
+      transition: height 0.25s ease, background 0.25s;
+    }
+    #video-grid.has-videos + #chat-panel {
+      min-width: 290px;
+      max-width: 400px;
+      border-left: 1px solid var(--border-color);
+    }
+
+    /* 手机端有视频时才显示折叠条 */
+    #mobile-chat-header {
+      display: none;
+      padding: 7px 14px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border-color);
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #messages {
+      flex: 1;
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .msg {
+      background: var(--bg-msg);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      word-break: break-all;
+      max-width: 85%;
+      align-self: flex-start;
+    }
+    .msg.mine {
+      background: var(--bg-msg-mine);
+      border-color: var(--border-msg-mine);
+      align-self: flex-end;
+    }
+    .msg .sender {
+      font-size: 12px;
+      color: var(--text-sender);
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    .msg.mine .sender {
+      color: var(--text-sender-mine);
+    }
+    .msg.sys {
+      background: var(--bg-sys);
+      border: none;
+      box-shadow: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 12px;
+      text-align: center;
+      align-self: center;
+      max-width: 100%;
+    }
+    .msg.err {
+      background: #fee2e2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 12px;
+      text-align: center;
+      align-self: center;
+    }
+
+    /* 图片预览样式 */
+    .img-preview {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 6px;
+      display: block;
+      cursor: zoom-in;
+      border: 1px solid var(--border-color);
+    }
+    .img-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .img-meta a {
+      color: var(--text-sender);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    /* 普通文件消息卡片 */
+    .file-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-top: 2px;
+    }
+    .file-info {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .file-name {
+      font-size: 13px;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-size {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .file-dl {
+      background: #2563eb;
+      color: #fff;
+      text-decoration: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .file-dl:hover { background: #1d4ed8; }
+
+    /* 底部输入栏与左侧 + 号收纳菜单 */
+    #chat-input-box {
+      position: relative;
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: var(--bg-bar);
+      flex-shrink: 0;
+    }
+    #chat-input-box input[type="text"] { flex: 1; min-width: 0; }
+
+    /* 左侧 + 号按钮 */
+    #more-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 20px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #more-btn.active-dot {
+      box-shadow: 0 0 0 2px #16a34a;
+    }
+
+    /* 向上弹出的 2x2 功能收纳面板 */
+    #more-menu {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 12px;
+      background: var(--bg-menu);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      z-index: 60;
+      min-width: 220px;
+    }
+    #more-menu.open {
+      display: grid;
+    }
+    .menu-item-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 10px 8px;
+      background: var(--bg-menu-item);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 12px;
+    }
+    .menu-item-btn:hover {
+      background: var(--bg-btn-sec-hover);
+    }
+    .menu-item-btn .icon {
+      font-size: 20px;
+    }
+    .menu-item-btn.on {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    /* 手机窗口响应式布局 */
+    @media (max-width: 768px) {
+      #top-bar input[type="text"] {
+        flex: 1;
+        min-width: 100px;
+        padding: 7px 9px;
+      }
+      #main {
+        flex-direction: column;
+      }
+      #video-grid.has-videos {
+        flex: none;
+        height: 52%;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        padding: 10px;
+        gap: 8px;
+      }
+      .video-card {
+        aspect-ratio: 4 / 3;
+      }
+      #video-grid.has-videos + #chat-panel #mobile-chat-header {
+        display: flex;
+      }
+      #video-grid.has-videos + #chat-panel {
+        flex: 1;
+        max-width: 100%;
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--border-color);
+      }
+      #video-grid.has-videos + #chat-panel.collapsed {
+        flex: none;
+        height: 34px;
+      }
+      #video-grid.has-videos + #chat-panel.collapsed #messages,
+      #video-grid.has-videos + #chat-panel.collapsed #chat-input-box {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部栏 -->
+  <div id="top-bar">
+    <button id="leave-btn" class="danger" style="display: none;">🚪 离开</button>
+    <input type="text" id="nickname" placeholder="你的昵称" value="小伙伴" />
+    <input type="text" id="room-id" placeholder="房间暗号" />
+    <button id="join-btn">进入房间</button>
+    <span id="status-text" style="font-size: 12px; color: var(--text-muted);">正在检测组件...</span>
+
+    <!-- 右上角背景色切换器 -->
+    <select id="theme-select" title="切换背景颜色" style="margin-left: auto;">
+      <option value="cream">🎨 暖米白</option>
+      <option value="white">🎨 极简纯白</option>
+      <option value="green">🎨 护眼绿</option>
+      <option value="blue">🎨 浅雾蓝</option>
+      <option value="dark">🎨 深夜暗黑</option>
+    </select>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="main">
+    <div id="video-grid"></div>
+
+    <!-- 聊天区 -->
+    <div id="chat-panel">
+      <div id="mobile-chat-header">
+        <span>💬 聊天与多媒体</span>
+        <span id="chat-fold-label">收起 ▾</span>
+      </div>
+      <div id="messages">
+        <div class="msg sys">输入相同的“房间暗号”（建议字母或数字）即可自动连线</div>
+      </div>
+
+      <!-- 输入栏 -->
+      <div id="chat-input-box">
+        <div id="more-menu">
+          <button id="audio-call-btn" class="menu-item-btn">
+            <span class="icon">📞</span>
+            <span id="audio-label">音频通话</span>
+          </button>
+          <button id="video-call-btn" class="menu-item-btn">
+            <span class="icon">📹</span>
+            <span id="video-label">视频通话</span>
+          </button>
+          <button id="img-btn" class="menu-item-btn">
+            <span class="icon">🖼️</span>
+            <span>发图片</span>
+          </button>
+          <button id="file-btn" class="menu-item-btn">
+            <span class="icon">📁</span>
+            <span>发文件</span>
+          </button>
+        </div>
+
+        <input type="file" id="img-input" accept="image/*" style="display: none;" />
+        <input type="file" id="file-input" style="display: none;" />
+
+        <button id="more-btn" class="secondary" title="更多功能" disabled>+</button>
+        <input type="text" id="msg-input" placeholder="发消息或粘贴截图..." disabled />
+        <button id="send-btn" disabled>发送</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusText = document.getElementById('status-text');
+    const messagesDiv = document.getElementById('messages');
+    const joinBtn = document.getElementById('join-btn');
+    const leaveBtn = document.getElementById('leave-btn');
+    const roomInput = document.getElementById('room-id');
+    const nickInput = document.getElementById('nickname');
+    const videoGrid = document.getElementById('video-grid');
+    const msgInput = document.getElementById('msg-input');
+    const sendBtn = document.getElementById('send-btn');
+    const themeSelect = document.getElementById('theme-select');
+
+    const moreBtn = document.getElementById('more-btn');
+    const moreMenu = document.getElementById('more-menu');
+    const audioCallBtn = document.getElementById('audio-call-btn');
+    const videoCallBtn = document.getElementById('video-call-btn');
+    const audioLabel = document.getElementById('audio-label');
+    const videoLabel = document.getElementById('video-label');
+    const imgBtn = document.getElementById('img-btn');
+    const imgInput = document.getElementById('img-input');
+    const fileBtn = document.getElementById('file-btn');
+    const fileInput = document.getElementById('file-input');
+
+    const chatPanel = document.getElementById('chat-panel');
+    const mobileChatHeader = document.getElementById('mobile-chat-header');
+    const chatFoldLabel = document.getElementById('chat-fold-label');
+
+    // 初始化并记忆用户选择的背景主题
+    const savedTheme = localStorage.getItem('chat-theme') || 'cream';
+    themeSelect.value = savedTheme;
+    if (savedTheme !== 'cream') {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+    themeSelect.onchange = () => {
+      const val = themeSelect.value;
+      localStorage.setItem('chat-theme', val);
+      if (val === 'cream') {
+        document.documentElement.removeAttribute('data-theme');
+      } else {
+        document.documentElement.setAttribute('data-theme', val);
+      }
+    };
+
+    if (typeof Peer !== 'undefined') {
+      statusText.textContent = '组件就绪，请输入暗号';
+      statusText.style.color = '#16a34a';
+    } else {
+      statusText.textContent = '组件加载失败，请刷新重试';
+      statusText.style.color = '#dc2626';
+    }
+
+    let peer = null;
+    let localStream = null;
+    let callMode = 'none';
+    const dataConns = {};
+    const mediaCalls = {};
+    const peerNames = {};
+    const MAX_SLOTS = 8;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('room')) {
+      roomInput.value = urlParams.get('room');
+    }
+
+    mobileChatHeader.onclick = () => {
+      const isCollapsed = chatPanel.classList.toggle('collapsed');
+      chatFoldLabel.textContent = isCollapsed ? '展开 ▴' : '收起 ▾';
+      moreMenu.classList.remove('open');
+    };
+
+    moreBtn.onclick = (e) => {
+      e.stopPropagation();
+      moreMenu.classList.toggle('open');
+    };
+    document.addEventListener('click', (e) => {
+      if (!moreMenu.contains(e.target) && e.target !== moreBtn) {
+        moreMenu.classList.remove('open');
+      }
+    });
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function appendMsg(sender, text, type = 'normal', isMine = false) {
+      const div = document.createElement('div');
+      if (type !== 'normal') {
+        div.className = type === 'sys' ? 'msg sys' : 'msg err';
+        div.textContent = text;
+      } else {
+        div.className = isMine ? 'msg mine' : 'msg';
+        div.innerHTML = `<div class="sender">${sender}</div><div></div>`;
+        div.querySelector('div:last-child').textContent = text;
+      }
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function appendFileMsg(sender, fileName, fileSize, fileUrl, mimeType = '', isMine = false) {
+      const div = document.createElement('div');
+      div.className = isMine ? 'msg mine' : 'msg';
+      const isImg = mimeType.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(fileName);
+
+      if (isImg) {
+        div.innerHTML = `
+          <div class="sender">${sender}</div>
+          <div>
+            <a href="${fileUrl}" target="_blank" title="点击查看原图">
+              <img class="img-preview" src="${fileUrl}" alt="${fileName}" />
+            </a>
+            <div class="img-meta">
+              <span>${fileName} (${formatBytes(fileSize)})</span>
+              <a href="${fileUrl}" download="${fileName}">保存原图</a>
+            </div>
+          </div>
+        `;
+      } else {
+        div.innerHTML = `
+          <div class="sender">${sender}</div>
+          <div class="file-card">
+            <div class="file-info">
+              <span class="file-name" title="${fileName}">📄 ${fileName}</span>
+              <span class="file-size">${formatBytes(fileSize)}</span>
+            </div>
+            <a class="file-dl" href="${fileUrl}" download="${fileName}">下载</a>
+          </div>
+        `;
+      }
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function syncVideoLayout() {
+      const hasAnyVideo = videoGrid.children.length > 0;
+      videoGrid.classList.toggle('has-videos', hasAnyVideo);
+      if (!hasAnyVideo) {
+        chatPanel.classList.remove('collapsed');
+      }
+    }
+
+    function addVideoBox(id, label, stream, isLocal = false) {
+      const hasVideoTrack = stream.getVideoTracks().length > 0;
+      if (!hasVideoTrack) {
+        let audioEl = document.getElementById(`audio-${id}`);
+        if (!audioEl) {
+          audioEl = document.createElement('audio');
+          audioEl.id = `audio-${id}`;
+          audioEl.autoplay = true;
+          if (isLocal) audioEl.muted = true;
+          document.body.appendChild(audioEl);
+        }
+        audioEl.srcObject = stream;
+        return;
+      }
+
+      let card = document.getElementById(`card-${id}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'video-card';
+        card.id = `card-${id}`;
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.playsInline = true;
+        if (isLocal) video.muted = true;
+        const tag = document.createElement('div');
+        tag.className = 'name-tag';
+        tag.textContent = label;
+        card.appendChild(video);
+        card.appendChild(tag);
+        videoGrid.appendChild(card);
+      }
+      card.querySelector('video').srcObject = stream;
+      syncVideoLayout();
+    }
+
+    function removeVideoBox(id) {
+      const card = document.getElementById(`card-${id}`);
+      if (card) card.remove();
+      const audioEl = document.getElementById(`audio-${id}`);
+      if (audioEl) audioEl.remove();
+      syncVideoLayout();
+    }
+
+    function makePrefix(roomStr) {
+      let hash = 0;
+      for (let i = 0; i < roomStr.length; i++) {
+        hash = ((hash << 5) - hash) + roomStr.charCodeAt(i);
+        hash |= 0;
+      }
+      return 'jiaoliao-room-' + Math.abs(hash) + '-';
+    }
+
+    function setupDataConn(conn, myName) {
+      conn.on('open', () => {
+        dataConns[conn.peer] = conn;
+        conn.send({ type: 'name', name: myName });
+        if (localStream && !mediaCalls[conn.peer]) {
+          const call = peer.call(conn.peer, localStream);
+          bindMediaCall(call);
+        }
+      });
+      conn.on('data', data => {
+        if (data.type === 'name') {
+          peerNames[conn.peer] = data.name;
+          const tag = document.querySelector(`#card-${conn.peer} .name-tag`);
+          if (tag) tag.textContent = data.name;
+          appendMsg('', `${data.name} 加入了房间`, 'sys');
+        } else if (data.type === 'chat') {
+          appendMsg(peerNames[conn.peer] || '伙伴', data.text, 'normal', false);
+        } else if (data.type === 'file') {
+          const blob = new Blob([data.buffer], { type: data.mime || 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          appendFileMsg(peerNames[conn.peer] || '伙伴', data.name, data.size, url, data.mime, false);
+        }
+      });
+      conn.on('close', () => {
+        const name = peerNames[conn.peer] || '伙伴';
+        appendMsg('', `${name} 离开了房间`, 'sys');
+        removeVideoBox(conn.peer);
+        delete dataConns[conn.peer];
+        delete mediaCalls[conn.peer];
+        delete peerNames[conn.peer];
+      });
+    }
+
+    function bindMediaCall(call) {
+      mediaCalls[call.peer] = call;
+      call.on('stream', remoteStream => {
+        addVideoBox(call.peer, peerNames[call.peer] || '伙伴', remoteStream, false);
+      });
+      call.on('close', () => {
+        removeVideoBox(call.peer);
+        delete mediaCalls[call.peer];
+      });
+    }
+
+    function tryClaimSlot(prefix, slot, myName, roomId) {
+      if (slot >= MAX_SLOTS) {
+        statusText.textContent = '房间已满（最多8人）';
+        joinBtn.disabled = false;
+        return;
+      }
+      const p = new Peer(prefix + slot);
+
+      p.on('open', id => {
+        peer = p;
+        statusText.textContent = `房间：${roomId} (${slot + 1}号位)`;
+        statusText.style.color = '#16a34a';
+
+        joinBtn.style.display = 'none';
+        roomInput.style.display = 'none';
+        nickInput.disabled = true;
+        leaveBtn.style.display = 'inline-block';
+
+        msgInput.disabled = false;
+        sendBtn.disabled = false;
+        moreBtn.disabled = false;
+
+        appendMsg('', `已进入房间【${roomId}】，点击左下角 + 号可发起音频通话、视频通话或发送图片/文件`, 'sys');
+
+        for (let i = 0; i < MAX_SLOTS; i++) {
+          if (i === slot) continue;
+          const targetId = prefix + i;
+          const conn = peer.connect(targetId, { reliable: true });
+          setupDataConn(conn, myName);
+        }
+
+        peer.on('connection', conn => {
+          setupDataConn(conn, myName);
+        });
+
+        peer.on('call', call => {
+          call.answer(localStream || undefined);
+          bindMediaCall(call);
+        });
+      });
+
+      p.on('error', err => {
+        if (err.type === 'unavailable-id') {
+          p.destroy();
+          tryClaimSlot(prefix, slot + 1, myName, roomId);
+        } else if (err.type !== 'peer-unavailable') {
+          appendMsg('', `连接提示：${err.type}`, 'err');
+        }
+      });
+    }
+
+    joinBtn.onclick = () => {
+      if (typeof Peer === 'undefined') {
+        return alert('组件未加载成功，请刷新页面重试！');
+      }
+      const roomId = roomInput.value.trim();
+      const myName = nickInput.value.trim() || '匿名伙伴';
+      if (!roomId) return alert('请先输入一个房间暗号！');
+
+      joinBtn.disabled = true;
+      statusText.textContent = '正在连接房间...';
+      statusText.style.color = '#d97706';
+
+      const newUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
+      window.history.replaceState({}, '', newUrl);
+
+      const prefix = makePrefix(roomId);
+      tryClaimSlot(prefix, 0, myName, roomId);
+    };
+
+    const doSend = () => {
+      const text = msgInput.value.trim();
+      if (!text) return;
+      const myName = nickInput.value.trim() || '我';
+      Object.values(dataConns).forEach(conn => {
+        if (conn.open) conn.send({ type: 'chat', text });
+      });
+      appendMsg(`${myName} (我)`, text, 'normal', true);
+      msgInput.value = '';
+    };
+    sendBtn.onclick = doSend;
+    msgInput.onkeydown = e => { if (e.key === 'Enter') doSend(); };
+
+    async function sendFileObject(file) {
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) {
+        alert('为保证点对点传输稳定性，建议发送 50MB 以内的图片或文件。');
+        return;
+      }
+      const activeConns = Object.values(dataConns).filter(c => c.open);
+      if (activeConns.length === 0) {
+        alert('当前房间还没有其他伙伴，等朋友进房后再发送哦！');
+        return;
+      }
+
+      const buffer = await file.arrayBuffer();
+      const myName = nickInput.value.trim() || '我';
+
+      activeConns.forEach(conn => {
+        conn.send({
+          type: 'file',
+          name: file.name,
+          size: file.size,
+          mime: file.type,
+          buffer: buffer
+        });
+      });
+
+      const localUrl = URL.createObjectURL(file);
+      appendFileMsg(`${myName} (我)`, file.name, file.size, localUrl, file.type, true);
+    }
+
+    imgBtn.onclick = () => {
+      moreMenu.classList.remove('open');
+      imgInput.click();
+    };
+    imgInput.onchange = async () => {
+      const file = imgInput.files[0];
+      await sendFileObject(file);
+      imgInput.value = '';
+    };
+
+    fileBtn.onclick = () => {
+      moreMenu.classList.remove('open');
+      fileInput.click();
+    };
+    fileInput.onchange = async () => {
+      const file = fileInput.files[0];
+      await sendFileObject(file);
+      fileInput.value = '';
+    };
+
+    msgInput.addEventListener('paste', async (e) => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (const item of items) {
+        if (item.type.indexOf('image') === 0) {
+          e.preventDefault();
+          const blob = item.getAsFile();
+          const ext = blob.type.split('/')[1] || 'png';
+          const file = new File([blob], `截图_${Date.now()}.${ext}`, { type: blob.type });
+          await sendFileObject(file);
+        }
+      }
+    });
+
+    async function setCallMode(targetMode) {
+      const nextMode = (callMode === targetMode) ? 'none' : targetMode;
+
+      try {
+        if (localStream) {
+          localStream.getTracks().forEach(t => t.stop());
+        }
+        Object.values(mediaCalls).forEach(call => call.close());
+
+        if (nextMode === 'none') {
+          localStream = null;
+          removeVideoBox('local');
+          callMode = 'none';
+        } else {
+          const needAudio = true;
+          const needVideo = (nextMode === 'video');
+          localStream = await navigator.mediaDevices.getUserMedia({
+            audio: needAudio,
+            video: needVideo
+          });
+          callMode = nextMode;
+
+          if (needVideo) {
+            addVideoBox('local', `${nickInput.value || '我'} (视频中)`, localStream, true);
+          } else {
+            removeVideoBox('local');
+            appendMsg('', '已开启纯音频通话', 'sys');
+          }
+
+          Object.keys(dataConns).forEach(targetPeerId => {
+            const call = peer.call(targetPeerId, localStream);
+            bindMediaCall(call);
+          });
+        }
+      } catch (err) {
+        alert('无法获取麦克风或摄像头权限，请检查浏览器设置。');
+        callMode = 'none';
+      }
+
+      const isAudio = (callMode === 'audio');
+      const isVideo = (callMode === 'video');
+      audioLabel.textContent = isAudio ? '挂断音频' : '音频通话';
+      audioCallBtn.classList.toggle('on', isAudio);
+      videoLabel.textContent = isVideo ? '挂断视频' : '视频通话';
+      videoCallBtn.classList.toggle('on', isVideo);
+      moreBtn.classList.toggle('active-dot', callMode !== 'none');
+    }
+
+    audioCallBtn.onclick = () => {
+      setCallMode('audio');
+      moreMenu.classList.remove('open');
+    };
+
+    videoCallBtn.onclick = () => {
+      setCallMode('video');
+      moreMenu.classList.remove('open');
+    };
+
+    leaveBtn.onclick = () => {
+      location.href = window.location.pathname;
+    };
+  </script>
+</body>
+</html>

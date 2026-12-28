@@ -14,7 +14,6 @@
       flex-direction: column;
       height: 100vh;
     }
-    /* 顶部登录栏 */
     #join-bar {
       padding: 16px;
       background: #1e1e1e;
@@ -46,13 +45,11 @@
     button.secondary { background: #374151; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* 主体区域 */
     #main {
       flex: 1;
       display: flex;
       overflow: hidden;
     }
-    /* 左侧视频网格 */
     #video-grid {
       flex: 2;
       padding: 16px;
@@ -85,7 +82,6 @@
       font-size: 12px;
     }
 
-    /* 右侧文字聊天区 */
     #chat-panel {
       flex: 1;
       min-width: 280px;
@@ -112,6 +108,7 @@
     }
     .msg .sender { font-size: 12px; color: #60a5fa; margin-bottom: 2px; }
     .msg.sys { background: transparent; color: #888; font-size: 12px; text-align: center; }
+    .msg.err { background: #450a0a; color: #fca5a5; font-size: 12px; text-align: center; }
     #chat-input-box {
       padding: 10px;
       border-top: 1px solid #333;
@@ -120,7 +117,6 @@
     }
     #chat-input-box input { flex: 1; }
 
-    /* 底部媒体控制栏 */
     #controls {
       padding: 12px;
       background: #1e1e1e;
@@ -137,15 +133,13 @@
 </head>
 <body>
 
-  <!-- 加入房间栏 -->
   <div id="join-bar">
     <input type="text" id="nickname" placeholder="你的昵称" value="小伙伴" />
     <input type="text" id="room-id" placeholder="输入房间暗号 (越复杂越私密)" />
     <button id="join-btn">进入房间</button>
-    <span id="status-text" style="font-size: 13px; color: #9ca3af;">未连接</span>
+    <span id="status-text" style="font-size: 13px; color: #9ca3af;">正在加载组件...</span>
   </div>
 
-  <!-- 主界面 -->
   <div id="main">
     <div id="video-grid"></div>
     <div id="chat-panel">
@@ -159,7 +153,6 @@
     </div>
   </div>
 
-  <!-- 音视频控制按钮 -->
   <div id="controls">
     <button id="toggle-mic" class="secondary">开启麦克风</button>
     <button id="toggle-cam" class="secondary">开启摄像头</button>
@@ -167,16 +160,47 @@
   </div>
 
   <script type="module">
-    // 从 CDN 引入无服务器 P2P 库 Trystero (使用公共 Torrent 节点握手)
-    import { joinRoom } from 'https://esm.run';
+    const statusText = document.getElementById('status-text');
+    const messagesDiv = document.getElementById('messages');
+
+    function appendMsg(sender, text, type = 'normal') {
+      const div = document.createElement('div');
+      div.className = type === 'sys' ? 'msg sys' : (type === 'err' ? 'msg err' : 'msg');
+      if (type !== 'normal') {
+        div.textContent = text;
+      } else {
+        div.innerHTML = `<div class="sender">${sender}</div><div></div>`;
+        div.querySelector('div:last-child').textContent = text;
+      }
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // 动态加载 Trystero 库（带双 CDN 备用，防止单个 CDN 访问慢）
+    let joinRoom = null;
+    try {
+      const mod = await import('https://esm.sh');
+      joinRoom = mod.joinRoom;
+      statusText.textContent = '组件就绪，请输入暗号';
+      statusText.style.color = '#4ade80';
+    } catch (e1) {
+      try {
+        const mod2 = await import('https://jsdelivr.net');
+        joinRoom = mod2.joinRoom;
+        statusText.textContent = '组件就绪，请输入暗号';
+        statusText.style.color = '#4ade80';
+      } catch (e2) {
+        statusText.textContent = '组件加载失败，请刷新重试';
+        statusText.style.color = '#f87171';
+        appendMsg('', '无法连接到外部 JS 库，请检查网络或尝试刷新页面。', 'err');
+      }
+    }
 
     const joinBtn = document.getElementById('join-btn');
     const leaveBtn = document.getElementById('leave-btn');
     const roomInput = document.getElementById('room-id');
     const nickInput = document.getElementById('nickname');
-    const statusText = document.getElementById('status-text');
     const videoGrid = document.getElementById('video-grid');
-    const messagesDiv = document.getElementById('messages');
     const msgInput = document.getElementById('msg-input');
     const sendBtn = document.getElementById('send-btn');
     const controlsBar = document.getElementById('controls');
@@ -189,23 +213,9 @@
     let camEnabled = false;
     const peerNames = {};
 
-    // 自动读取网址参数 ?room=xxx 方便分享链接
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('room')) {
       roomInput.value = urlParams.get('room');
-    }
-
-    function appendMsg(sender, text, isSys = false) {
-      const div = document.createElement('div');
-      div.className = isSys ? 'msg sys' : 'msg';
-      if (isSys) {
-        div.textContent = text;
-      } else {
-        div.innerHTML = `<div class="sender">${sender}</div><div></div>`;
-        div.querySelector('div:last-child').textContent = text;
-      }
-      messagesDiv.appendChild(div);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
     function addVideoBox(id, label, stream, isLocal = false) {
@@ -217,7 +227,7 @@
         const video = document.createElement('video');
         video.autoplay = true;
         video.playsInline = true;
-        if (isLocal) video.muted = true; // 本地画面静音防回音
+        if (isLocal) video.muted = true;
         const tag = document.createElement('div');
         tag.className = 'name-tag';
         tag.textContent = label;
@@ -234,72 +244,70 @@
     }
 
     joinBtn.onclick = () => {
+      if (!joinRoom) {
+        return alert('组件尚未加载完成，请稍等几秒或刷新页面后再试！');
+      }
       const roomId = roomInput.value.trim();
       const myName = nickInput.value.trim() || '匿名伙伴';
       if (!roomId) return alert('请先输入一个房间暗号！');
 
-      // 更新 URL 方便复制分享
-      const newUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
-      window.history.replaceState({}, '', newUrl);
+      try {
+        const newUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
+        window.history.replaceState({}, '', newUrl);
 
-      // 加入 P2P 房间
-      room = joinRoom({ appId: 'my-private-circle-chat-v1' }, roomId);
-      const [sendChat, getChat] = room.makeAction('chat');
-      const [sendName, getName] = room.makeAction('name');
+        room = joinRoom({ appId: 'my-private-circle-chat-v1' }, roomId);
+        const [sendChat, getChat] = room.makeAction('chat');
+        const [sendName, getName] = room.makeAction('name');
 
-      statusText.textContent = `已进入房间：${roomId}`;
-      joinBtn.disabled = true;
-      roomInput.disabled = true;
-      msgInput.disabled = false;
-      sendBtn.disabled = false;
-      controlsBar.style.display = 'flex';
-      appendMsg('', `已创建/加入房间，可直接复制当前网址发给朋友`, true);
+        statusText.textContent = `已进入房间：${roomId}`;
+        joinBtn.disabled = true;
+        roomInput.disabled = true;
+        msgInput.disabled = false;
+        sendBtn.disabled = false;
+        controlsBar.style.display = 'flex';
+        appendMsg('', `已创建/加入房间【${roomId}】，可直接复制当前网址发给朋友`, 'sys');
 
-      // 新成员加入
-      room.onPeerJoin(peerId => {
-        sendName(myName, peerId);
-        if (localStream) room.addStream(localStream, peerId);
-        appendMsg('', `有新伙伴加入了房间`, true);
-      });
+        room.onPeerJoin(peerId => {
+          sendName(myName, peerId);
+          if (localStream) room.addStream(localStream, peerId);
+          appendMsg('', `有新伙伴加入了房间`, 'sys');
+        });
 
-      // 成员离开
-      room.onPeerLeave(peerId => {
-        const name = peerNames[peerId] || '伙伴';
-        appendMsg('', `${name} 离开了房间`, true);
-        removeVideoBox(peerId);
-        delete peerNames[peerId];
-      });
+        room.onPeerLeave(peerId => {
+          const name = peerNames[peerId] || '伙伴';
+          appendMsg('', `${name} 离开了房间`, 'sys');
+          removeVideoBox(peerId);
+          delete peerNames[peerId];
+        });
 
-      // 接收对方昵称
-      getName((name, peerId) => {
-        peerNames[peerId] = name;
-        const tag = document.querySelector(`#card-${peerId} .name-tag`);
-        if (tag) tag.textContent = name;
-      });
+        getName((name, peerId) => {
+          peerNames[peerId] = name;
+          const tag = document.querySelector(`#card-${peerId} .name-tag`);
+          if (tag) tag.textContent = name;
+        });
 
-      // 接收文字消息
-      getChat((text, peerId) => {
-        appendMsg(peerNames[peerId] || '伙伴', text);
-      });
+        getChat((text, peerId) => {
+          appendMsg(peerNames[peerId] || '伙伴', text);
+        });
 
-      // 接收对方音视频流
-      room.onPeerStream((stream, peerId) => {
-        addVideoBox(peerId, peerNames[peerId] || '伙伴', stream, false);
-      });
+        room.onPeerStream((stream, peerId) => {
+          addVideoBox(peerId, peerNames[peerId] || '伙伴', stream, false);
+        });
 
-      // 发送文字
-      const doSend = () => {
-        const text = msgInput.value.trim();
-        if (!text) return;
-        sendChat(text);
-        appendMsg(`${myName} (我)`, text);
-        msgInput.value = '';
-      };
-      sendBtn.onclick = doSend;
-      msgInput.onkeydown = e => { if (e.key === 'Enter') doSend(); };
+        const doSend = () => {
+          const text = msgInput.value.trim();
+          if (!text) return;
+          sendChat(text);
+          appendMsg(`${myName} (我)`, text);
+          msgInput.value = '';
+        };
+        sendBtn.onclick = doSend;
+        msgInput.onkeydown = e => { if (e.key === 'Enter') doSend(); };
+      } catch (err) {
+        appendMsg('', `进入房间出错：${err.message}`, 'err');
+      }
     };
 
-    // 初始化/更新本地音视频流
     async function updateMedia(needAudio, needVideo) {
       try {
         if (localStream) {
